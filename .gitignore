@@ -1,0 +1,7 @@
+.env
+.venv/
+.azure/
+__pycache__/
+out/
+report.md
+.agents_state.json
