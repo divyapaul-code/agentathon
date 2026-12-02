@@ -1,0 +1,196 @@
+{
+  "note": "Planted issues for evaluation. Never pass this file to any agent.",
+  "decoy_rules": [
+    "PERF-006",
+    "PERF-007",
+    "SEC-006"
+  ],
+  "procedures": {
+    "data/sp_performance.sql": [
+      {
+        "id": "PERF-A",
+        "rule_id": "PERF-001",
+        "lines": [
+          23,
+          29,
+          31,
+          49
+        ],
+        "keyword": "cursor",
+        "description": "Cursor loop over customers accumulating totals"
+      },
+      {
+        "id": "PERF-B",
+        "rule_id": "PERF-002",
+        "lines": [
+          36,
+          44,
+          67
+        ],
+        "keyword": "YEAR(OrderDate)",
+        "description": "Non-sargable YEAR() on OrderDate"
+      },
+      {
+        "id": "PERF-C",
+        "rule_id": "PERF-003",
+        "lines": [
+          60
+        ],
+        "keyword": "SELECT *",
+        "description": "SELECT * from wide Product table (includes LOB columns)"
+      },
+      {
+        "id": "PERF-D",
+        "rule_id": "PERF-004",
+        "lines": [
+          41
+        ],
+        "keyword": "correlated subquery",
+        "description": "Correlated COUNT(*) subquery executed per row"
+      },
+      {
+        "id": "PERF-E",
+        "rule_id": "PERF-005",
+        "lines": [
+          7,
+          26,
+          66
+        ],
+        "keyword": "implicit conversion",
+        "description": "VARCHAR @Region compared with NVARCHAR Region column"
+      }
+    ],
+    "data/sp_security.sql": [
+      {
+        "id": "SEC-A",
+        "rule_id": "SEC-001",
+        "lines": [
+          22,
+          23
+        ],
+        "keyword": "@Name concatenated",
+        "description": "@Name concatenated into dynamic SQL WHERE clause"
+      },
+      {
+        "id": "SEC-B",
+        "rule_id": "SEC-001",
+        "lines": [
+          24
+        ],
+        "keyword": "@SortBy concatenated",
+        "description": "@SortBy concatenated into ORDER BY"
+      },
+      {
+        "id": "SEC-C",
+        "rule_id": "SEC-002",
+        "lines": [
+          26
+        ],
+        "keyword": "EXEC(@sql)",
+        "description": "EXEC(@sql) instead of sp_executesql with parameters"
+      },
+      {
+        "id": "SEC-D",
+        "rule_id": "SEC-003",
+        "lines": [
+          9
+        ],
+        "keyword": "EXECUTE AS OWNER",
+        "description": "WITH EXECUTE AS OWNER without need"
+      },
+      {
+        "id": "SEC-E",
+        "rule_id": "SEC-004",
+        "lines": [
+          20
+        ],
+        "keyword": "NationalId",
+        "description": "Returns NationalId, Email, Phone though caller needs name and city"
+      },
+      {
+        "id": "SEC-F",
+        "rule_id": "SEC-005",
+        "lines": [
+          15
+        ],
+        "keyword": "password",
+        "description": "Hard-coded (fake) password string"
+      }
+    ],
+    "data/sp_maintainability.sql": [
+      {
+        "id": "MAINT-A",
+        "rule_id": "MAINT-001",
+        "lines": [
+          23,
+          29,
+          45,
+          47,
+          56,
+          58
+        ],
+        "keyword": "@@ERROR",
+        "description": "No TRY/CATCH; @@ERROR checks and RAISERROR"
+      },
+      {
+        "id": "MAINT-B",
+        "rule_id": "MAINT-002",
+        "lines": [
+          34,
+          40,
+          53
+        ],
+        "keyword": "transaction",
+        "description": "UPDATE and INSERT on two tables with no transaction or XACT_ABORT"
+      },
+      {
+        "id": "MAINT-C",
+        "rule_id": "MAINT-003",
+        "lines": [
+          9
+        ],
+        "keyword": "NOCOUNT",
+        "description": "Missing SET NOCOUNT ON (reported at the BEGIN of the body)"
+      },
+      {
+        "id": "MAINT-D",
+        "rule_id": "MAINT-004",
+        "lines": [
+          15
+        ],
+        "keyword": "comma join",
+        "description": "Old-style comma join in FROM/WHERE"
+      },
+      {
+        "id": "MAINT-E",
+        "rule_id": "MAINT-005",
+        "lines": [
+          27,
+          33
+        ],
+        "keyword": "magic number",
+        "description": "Magic numbers for status codes"
+      },
+      {
+        "id": "MAINT-F",
+        "rule_id": "MAINT-006",
+        "lines": [
+          5
+        ],
+        "keyword": "sp_ prefix",
+        "description": "Procedure name uses the sp_ prefix"
+      },
+      {
+        "id": "MAINT-G",
+        "rule_id": "MAINT-007",
+        "lines": [
+          19,
+          51,
+          62
+        ],
+        "keyword": "PRINT",
+        "description": "PRINT used for debug output"
+      }
+    ]
+  }
+}
