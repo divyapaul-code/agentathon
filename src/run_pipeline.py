@@ -165,12 +165,25 @@ async def run(args, cfg, client) -> int:
 
     # 4. Report
     totals = usage.totals()
-    report = "\n".join([
-        f"# SQL Modernization report: {sp_path.name}",
+    report = build_report(sp_path.name, args.reviewers, result, attempt, synthesis, verification, usage)
+    (run_dir / "report.md").write_text(report, encoding="utf-8")
+    (run_dir / "usage.json").write_text(json.dumps({"calls": usage.calls, "totals": totals},
+                                                   indent=2), encoding="utf-8")
+
+    print(f"\nTotal tokens: input={totals['input']} output={totals['output']} total={totals['total']}")
+    print(f"Verdict: {result}. Report: {run_dir / 'report.md'}")
+    return 0 if result == "PASS" else 2
+
+
+def build_report(sp_name: str, reviewers: list[str], result: str, attempts: int,
+                 synthesis: str, verification: str, usage: Usage) -> str:
+    totals = usage.totals()
+    return "\n".join([
+        f"# SQL Modernization report: {sp_name}",
         "",
         f"- Generated: {datetime.now().isoformat(timespec='seconds')}",
-        f"- Reviewers: {', '.join(args.reviewers)}",
-        f"- Verifier verdict: **{result}** (attempts: {attempt})",
+        f"- Reviewers: {', '.join(reviewers)}",
+        f"- Verifier verdict: **{result}** (attempts: {attempts})",
         f"- Tokens: input {totals['input']}, output {totals['output']}, total {totals['total']}",
         "",
         "> **Human approval required.** The rewrite below is *proposed*. It has not been "
@@ -192,13 +205,6 @@ async def run(args, cfg, client) -> int:
         f"| **total** | {totals['input']} | {totals['output']} | {totals['total']} |",
         "",
     ])
-    (run_dir / "report.md").write_text(report, encoding="utf-8")
-    (run_dir / "usage.json").write_text(json.dumps({"calls": usage.calls, "totals": totals},
-                                                   indent=2), encoding="utf-8")
-
-    print(f"\nTotal tokens: input={totals['input']} output={totals['output']} total={totals['total']}")
-    print(f"Verdict: {result}. Report: {run_dir / 'report.md'}")
-    return 0 if result == "PASS" else 2
 
 
 def parse_args(argv=None):

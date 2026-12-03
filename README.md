@@ -42,12 +42,14 @@ File Search over `data/standards.md` is the RAG step. The three reviewers run in
 ```
 src/config.py         env config (never prints values)
 src/agents.py         creates/reuses vector store and six agent versions (idempotent)
-src/run_pipeline.py   runs one procedure end to end
+src/run_pipeline.py   runs one procedure end to end (plain asyncio)
+src/workflow.py       same flow as a Microsoft Agent Framework workflow
 data/schema.sql       synthetic AdventureWorks-style schema
 data/sp_*.sql         three legacy procedures with planted issues
 data/standards.md     T-SQL standards with rule IDs (includes decoy rules)
 eval/answer_key.json  planted issues for later evaluation (never given to agents)
 docs/architecture.md  architecture notes
+docs/workflow.md      workflow diagram generated from the code
 ```
 
 ## Setup
@@ -74,6 +76,18 @@ Create `.env` in the repo root (it is gitignored) or export the variables:
 python src/agents.py
 python src/run_pipeline.py --sp data/sp_performance.sql --schema data/schema.sql --out out/
 python src/run_pipeline.py --sp data/sp_security.sql --schema data/schema.sql --reviewers security
+```
+
+### As a workflow (Microsoft Agent Framework)
+
+The azure-ai-projects SDK says Foundry portal workflows were retired on 1 December 2026
+and points to Microsoft Agent Framework. `src/workflow.py` builds the same flow with
+`WorkflowBuilder`: fan-out to the reviewers, fan-in to the synthesizer, and a conditional
+verifier -> synthesizer edge for the single retry. Each step calls the existing `sql-` agents.
+
+```bash
+python src/workflow.py --sp data/sp_performance.sql --schema data/schema.sql --reviewers performance
+python src/workflow.py --diagram docs/workflow.md   # regenerate the diagram, no Azure calls
 ```
 
 Outputs go to `out/<timestamp>/`: each agent's raw output plus `report.md`.

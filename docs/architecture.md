@@ -49,4 +49,6 @@ never given to an agent.
 - Monitoring: tracing to Application Insights, filtered to `sql-` agents.
 - Evaluation: recall, false alarms and rule-citation accuracy against the answer key;
   Foundry evaluators (groundedness, relevance); mini vs larger model for synthesizer/verifier.
-- Foundry portal workflow.
+- (Done early) Workflow: `src/workflow.py` uses Microsoft Agent Framework (`WorkflowBuilder`,
+  fan-out/fan-in, conditional retry edge) because the SDK states Foundry portal workflows
+  were retired on 1 Dec 2026. Diagram: `docs/workflow.md`.
