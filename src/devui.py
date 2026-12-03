@@ -42,6 +42,7 @@ class IntakeExecutor(Executor):
                              "maintainability or a path to a .sql file in the repo.")
         # fresh counters and folder for each DevUI run
         self.rt.usage = Usage()
+        self.rt.skipped = {}
         self.rt.run_dir = self.out_dir / datetime.now().strftime("%Y%m%d-%H%M%S")
         self.rt.run_dir.mkdir(parents=True, exist_ok=True)
         base_input = (section("Schema", SCHEMA.read_text(encoding="utf-8")) + "\n"

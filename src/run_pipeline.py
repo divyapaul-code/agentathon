@@ -127,22 +127,32 @@ async def run(args, cfg, client) -> int:
     review_input = base_input + "\n" + section("Analyzer summary", analysis)
 
     # 2. Reviewers in parallel
-    async def review(key: str) -> tuple[str, str]:
-        out = await asyncio.to_thread(call_agent, client, REVIEWER_AGENTS[key], review_input,
-                                      max_tokens, usage, key)
+    async def review(key: str) -> tuple[str, str | None]:
+        try:
+            out = await asyncio.to_thread(call_agent, client, REVIEWER_AGENTS[key], review_input,
+                                          max_tokens, usage, key)
+        except Exception as exc:  # noqa: BLE001 - skip this reviewer, keep the others
+            skipped[key] = reviewer_error(key, exc, run_dir)
+            return key, None
         return key, out
 
+    skipped: dict = {}
     results = await asyncio.gather(*(review(k) for k in args.reviewers))
     findings = {}
     for key, out in results:
+        if out is None:
+            continue
         save(run_dir, f"02_{key}", out)
         parsed = parse_json(out)
         if parsed is None:
             print(f"  warning: {key} output is not valid JSON; passing raw text on.")
         findings[key] = parsed if parsed is not None else out
 
+    if not findings:
+        raise PipelineError("All reviewers failed: " + "; ".join(skipped.values()))
     synth_input = (review_input + "\n"
-                   + section("Reviewer findings (JSON)", json.dumps(findings, indent=2)))
+                   + section("Reviewer findings (JSON)", json.dumps(findings, indent=2))
+                   + skipped_note(skipped))
 
     # 3. Synthesizer -> Verifier, at most one retry
     attempts = 2
@@ -165,7 +175,8 @@ async def run(args, cfg, client) -> int:
 
     # 4. Report
     totals = usage.totals()
-    report = build_report(sp_path.name, args.reviewers, result, attempt, synthesis, verification, usage)
+    report = build_report(sp_path.name, args.reviewers, result, attempt, synthesis, verification,
+                          usage, skipped)
     (run_dir / "report.md").write_text(report, encoding="utf-8")
     (run_dir / "usage.json").write_text(json.dumps({"calls": usage.calls, "totals": totals},
                                                    indent=2), encoding="utf-8")
@@ -175,9 +186,30 @@ async def run(args, cfg, client) -> int:
     return 0 if result == "PASS" else 2
 
 
+def reviewer_error(key: str, exc: Exception, run_dir: Path) -> str:
+    """Log a failed reviewer and return a short error string. The run continues without it."""
+    error = f"{key}: {type(exc).__name__}: {str(exc)[:300]}"
+    print(f"  WARNING: reviewer skipped -> {error}")
+    (run_dir / f"02_{key}_error.txt").write_text(error + "\n", encoding="utf-8")
+    return error
+
+
+def skipped_note(skipped: dict) -> str:
+    if not skipped:
+        return ""
+    return "\n" + section("Reviewers skipped (failed)",
+                          "These reviewers failed, so their area was NOT reviewed: "
+                          + ", ".join(skipped) + ". List this coverage gap under Open questions.")
+
+
 def build_report(sp_name: str, reviewers: list[str], result: str, attempts: int,
-                 synthesis: str, verification: str, usage: Usage) -> str:
+                 synthesis: str, verification: str, usage: Usage,
+                 skipped: dict | None = None) -> str:
     totals = usage.totals()
+    skipped = skipped or {}
+    warning = ([f"> **Warning: reviewer(s) skipped after an error: {', '.join(skipped)}.** "
+                "Their area was not reviewed. Errors: " + "; ".join(skipped.values()), ""]
+               if skipped else [])
     return "\n".join([
         f"# SQL Modernization report: {sp_name}",
         "",
@@ -189,6 +221,7 @@ def build_report(sp_name: str, reviewers: list[str], result: str, attempts: int,
         "> **Human approval required.** The rewrite below is *proposed*. It has not been "
         "executed against any database. A qualified engineer must review and test it before use.",
         "",
+        *warning,
         "## Synthesis",
         "",
         synthesis.strip(),

@@ -26,7 +26,8 @@ from pathlib import Path
 from agent_framework import Executor, WorkflowBuilder, WorkflowContext, WorkflowViz, handler
 
 from run_pipeline import (REVIEWER_AGENTS, PipelineError, Usage, build_report, call_agent,
-                          number_lines, parse_json, save, section, verdict)
+                          number_lines, parse_json, reviewer_error, save, section,
+                          skipped_note, verdict)
 
 MAX_ATTEMPTS = 2  # first synthesis + one retry
 
@@ -41,6 +42,7 @@ class Runtime:
     usage: Usage
     run_dir: Path
     markdown_output: bool = False  # DevUI: yield the report text instead of FinalReport
+    skipped: dict = field(default_factory=dict)  # reviewer -> error, for reviewers that failed
 
 
 @dataclass
@@ -63,6 +65,7 @@ class ReviewResult:
     job: Job
     reviewer: str
     findings: object  # parsed JSON list, or raw text if the agent returned invalid JSON
+    error: str | None = None  # set when the reviewer failed and was skipped
 
 
 @dataclass
@@ -116,7 +119,13 @@ class ReviewerExecutor(Executor):
 
     @handler
     async def run(self, req: ReviewRequest, ctx: WorkflowContext[ReviewResult]) -> None:
-        out = await ask(self.rt, REVIEWER_AGENTS[self.key], req.review_input, self.key)
+        try:
+            out = await ask(self.rt, REVIEWER_AGENTS[self.key], req.review_input, self.key)
+        except Exception as exc:  # noqa: BLE001 - skip this reviewer, keep the others
+            error = reviewer_error(self.key, exc, self.rt.run_dir)
+            await ctx.send_message(ReviewResult(job=req.job, reviewer=self.key, findings=None,
+                                                error=error))
+            return
         save(self.rt.run_dir, f"02_{self.key}", out)
         parsed = parse_json(out)
         if parsed is None:
@@ -140,9 +149,13 @@ class SynthesizerExecutor(Executor):
     @handler
     async def merge(self, results: list[ReviewResult], ctx: WorkflowContext[SynthesisResult]) -> None:
         job = results[0].job
-        findings = {r.reviewer: r.findings for r in results}
+        self.rt.skipped = {r.reviewer: r.error for r in results if r.error}
+        findings = {r.reviewer: r.findings for r in results if not r.error}
+        if not findings:
+            raise PipelineError("All reviewers failed: " + "; ".join(self.rt.skipped.values()))
         synth_input = (job.base_input + "\n" + section("Analyzer summary", job.analysis) + "\n"
-                       + section("Reviewer findings (JSON)", json.dumps(findings, indent=2)))
+                       + section("Reviewer findings (JSON)", json.dumps(findings, indent=2))
+                       + skipped_note(self.rt.skipped))
         await self._synthesize(job, synth_input, 1, ctx)
 
     @handler
@@ -176,7 +189,7 @@ class VerifierExecutor(Executor):
             return
 
         report = build_report(job.sp_name, job.reviewers, result, res.attempt,
-                              res.synthesis, verification, self.rt.usage)
+                              res.synthesis, verification, self.rt.usage, self.rt.skipped)
         path = self.rt.run_dir / "report.md"
         path.write_text(report, encoding="utf-8")
         totals = self.rt.usage.totals()
