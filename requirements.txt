@@ -2,3 +2,4 @@ azure-ai-projects>=2.0.0
 azure-identity
 openai
 agent-framework-core>=1.26.0
+agent-framework-devui

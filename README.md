@@ -44,6 +44,7 @@ src/config.py         env config (never prints values)
 src/agents.py         creates/reuses vector store and six agent versions (idempotent)
 src/run_pipeline.py   runs one procedure end to end (plain asyncio)
 src/workflow.py       same flow as a Microsoft Agent Framework workflow
+src/devui.py          opens the workflow in Agent Framework DevUI (visual, live)
 data/schema.sql       synthetic AdventureWorks-style schema
 data/sp_*.sql         three legacy procedures with planted issues
 data/standards.md     T-SQL standards with rule IDs (includes decoy rules)
@@ -89,6 +90,17 @@ verifier -> synthesizer edge for the single retry. Each step calls the existing 
 python src/workflow.py --sp data/sp_performance.sql --schema data/schema.sql --reviewers performance
 python src/workflow.py --diagram docs/workflow.md   # regenerate the diagram, no Azure calls
 ```
+
+### Visual walkthrough (DevUI)
+
+```bash
+python src/devui.py      # then open http://localhost:8080 (Codespaces forwards the port)
+```
+
+Pick `sql-modernization`, click **Configure & Run**, enter `performance`, `security`,
+`maintainability` or a path to a `.sql` file. DevUI highlights each step live, shows the
+parallel reviewers, the retry (`Run #2`), each step's output and the final report.
+Each run calls the real agents and costs tokens.
 
 Outputs go to `out/<timestamp>/`: each agent's raw output plus `report.md`.
 

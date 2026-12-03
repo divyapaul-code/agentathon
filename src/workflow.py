@@ -40,6 +40,7 @@ class Runtime:
     max_tokens: int
     usage: Usage
     run_dir: Path
+    markdown_output: bool = False  # DevUI: yield the report text instead of FinalReport
 
 
 @dataclass
@@ -156,7 +157,7 @@ class VerifierExecutor(Executor):
 
     @handler
     async def run(self, res: SynthesisResult,
-                  ctx: WorkflowContext[RetryRequest, FinalReport]) -> None:
+                  ctx: WorkflowContext[RetryRequest, FinalReport | str]) -> None:
         job = res.job
         verify_input = (job.base_input + "\n"
                         + section("Analyzer summary of original behaviour", job.analysis) + "\n"
@@ -181,20 +182,30 @@ class VerifierExecutor(Executor):
         totals = self.rt.usage.totals()
         (self.rt.run_dir / "usage.json").write_text(
             json.dumps({"calls": self.rt.usage.calls, "totals": totals}, indent=2), encoding="utf-8")
+        if self.rt.markdown_output:
+            await ctx.yield_output(report)
+            return
         await ctx.yield_output(FinalReport(verdict=result, attempts=res.attempt,
                                            report_path=str(path), totals=totals))
 
 
 # ---------------------------------------------------------------- build + run
 
-def build_workflow(reviewer_keys: list, rt: Runtime | None = None):
+def build_workflow(reviewer_keys: list, rt: Runtime | None = None, intake: Executor | None = None):
+    """Build the graph. `intake` is an optional first step (used by DevUI) that turns
+    a simple text input into a Job and sends it to the analyzer."""
     analyzer = AnalyzerExecutor(rt)
     reviewers = [ReviewerExecutor(rt, k) for k in reviewer_keys]
     synthesizer = SynthesizerExecutor(rt)
     verifier = VerifierExecutor(rt)
+    builder = WorkflowBuilder(
+        name="sql-modernization",
+        description="Analyzer -> parallel reviewers -> Synthesizer -> Verifier (one retry).",
+        start_executor=intake or analyzer, output_from=[verifier], max_iterations=20)
+    if intake is not None:
+        builder.add_edge(intake, analyzer)
     return (
-        WorkflowBuilder(name="sql-modernization", start_executor=analyzer,
-                        output_from=[verifier], max_iterations=20)
+        builder
         .add_fan_out_edges(analyzer, reviewers)
         .add_fan_in_edges(reviewers, synthesizer)
         .add_edge(synthesizer, verifier)
